@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Control Center</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#eef3fb;--card:#fff;--ink:#0f1b3d;--mut:#64708f;--line:#e2e8f4;--navy:#0b1f4d;--blue:#1d5cff;--green:#16a34a;--amber:#f59e0b;--red:#e11d48;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0a1226;--card:#121c38;--ink:#e8eeff;--mut:#93a0c4;--line:#22305a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:224px;background:linear-gradient(180deg,#0b1f4d,#081638);color:#cfdaff;padding:16px 10px 0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:auto;flex-shrink:0}
+.logo{background:#fff;border-radius:12px;padding:8px 10px;margin:0 0 14px}.logo img{width:100%;display:block}
+aside a{display:block;padding:9px 12px;border-radius:9px;color:#cfdaff;text-decoration:none;font-weight:500;margin-bottom:2px;cursor:pointer}
+aside a:hover{background:#ffffff14}aside a.on{background:var(--blue);color:#fff;font-weight:700}
+main{flex:1;min-width:0;padding:18px 22px 40px}
+h1{font-size:22px;margin:0}.sub{color:var(--mut);margin:2px 0 14px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px;min-width:0;width:100%}
+.btn{font:inherit;font-weight:600;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:9px;padding:8px 14px;cursor:pointer;width:auto}
+.btn.o{background:var(--card);color:var(--blue)}.btn.d{background:var(--card);color:var(--red);border-color:var(--line);padding:5px 10px}.btn.s{padding:5px 10px;background:var(--card);color:var(--blue);border-color:var(--line)}
+:focus-visible{outline:2px solid #7aa2ff;outline-offset:2px}
+.grid{display:grid;gap:14px}.k4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.card h3{margin:0 0 10px;font-size:15px}
+.kpi{display:flex;gap:12px;align-items:center;--c:var(--blue);--t:#e8f0ff;background:linear-gradient(135deg,var(--t),var(--card) 85%)}
+.kpi i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--c);flex-shrink:0}.kpi i svg{width:24px;fill:#fff}
+.kpi small{color:var(--mut);display:block;font-weight:600}.kpi strong{font-size:26px;line-height:1.25;display:block}
+.kpi.g{--c:var(--green);--t:#e3f6ea}.kpi.a{--c:var(--amber);--t:#fdf0da}.kpi.r{--c:var(--red);--t:#fde6ea}
+:root[data-theme="dark"] .kpi{--t:#16244a}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}
+th{text-align:left;color:var(--mut);font-size:12px;font-weight:700;padding:9px 10px;border-bottom:1px solid var(--line)}td{padding:9px 10px;border-bottom:1px solid var(--line)}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.Done,.Aktif,.Lunas,.Sudah{background:#dcfce7;color:#166534}.Progress,.Proses{background:#fef3c7;color:#92400e}.Open,.Belum,.Assigned{background:#dbeafe;color:#1e40af}.Overdue,.Nonaktif{background:#ffe4e6;color:#9f1239}.Hold{background:#e5e7eb;color:#374151}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.hb{display:grid;grid-template-columns:120px 1fr 64px;gap:8px;align-items:center;margin:7px 0}.hb div{height:9px;border-radius:9px;background:var(--line);overflow:hidden}.hb i{display:block;height:100%;background:var(--blue)}.hb b{text-align:right}
+.big{font-size:32px;font-weight:800}.empty{color:var(--mut);padding:18px;text-align:center}
+.ring{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;margin:auto}.ring span{width:106px;height:106px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:800;font-size:24px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(660px,94vw);padding:18px}dialog::backdrop{background:#0008}
+#fm .fg{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}@media(max-width:560px){#fm .fg{grid-template-columns:1fr}}
+dialog label{display:block;font-weight:600;margin:9px 0 3px;font-size:13px}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none}.toast.s{opacity:1}
+.flag{margin:auto -10px 0;line-height:0;flex-shrink:0;padding-top:16px}.flag svg{width:100%;height:100px;display:block}.topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}.who{margin-left:auto;display:flex;gap:8px;align-items:center;font-weight:600}
+.menu{display:none}
+@media(max-width:820px){aside{position:fixed;z-index:5;left:-240px;transition:.2s}aside.open{left:0}.menu{display:inline-block;margin-bottom:10px}main{padding:12px}}
+</style>
+</head>
+<body>
+<aside id="nav"></aside>
+<main><div class="topbar"><button class="btn o menu" onclick="document.getElementById('nav').classList.toggle('open')" aria-label="Menu">☰</button><span class="who"><svg width="24" height="16" viewBox="0 0 3 2" aria-label="Bendera Indonesia"><rect width="3" height="1" fill="#e11d48"/><rect y="1" width="3" height="1" fill="#fff" stroke="#c9d3ea" stroke-width=".06"/></svg>Admin Pusat</span></div><div id="v"><p class="empty">Memuat data dari spreadsheet…</p></div></main>
+<dialog id="dlg"><form id="fm"></form></dialog>
+<datalist id="dl-s"></datalist><datalist id="dl-t"></datalist>
+<div class="toast" id="t"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rp=n=>'Rp '+(+n||0).toLocaleString('id-ID');
+// URL Web App Apps Script (berakhiran /exec). Ganti bila Anda membuat deployment baru.
+const API='https://script.google.com/macros/s/AKfycbyUY5pvh8N9EqJM7QZpKcLdzPixejoOUdHswn9j4bS-TdNKsDm7EF9kQHJI8bRVQC1Ieg/exec';
+const run=async(fn,...args)=>{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:sessionStorage.getItem('pin')||'',fn,args})});const j=await r.json();if(!j.ok)throw new Error(j.error);return j.data};
+function ask(msg=''){$('#v').innerHTML=`<div class="card" style="max-width:360px;margin:12vh auto"><h3>Masuk ke Project Control Center</h3><p class="sub">${msg}</p><form onsubmit="event.preventDefault();sessionStorage.setItem('pin',this.pin.value);load()"><input name="pin" type="password" placeholder="PIN akses" autofocus aria-label="PIN akses"><p><button class="btn">Masuk</button></p></form></div>`}
+const ST=['Open','Assigned','Progress','Hold','Done'];
+const E={
+WO:{t:'Work Order',d:'Satu baris = satu nomor HI (satu unit TV), sama seperti di Excel',f:[['sekolah','Nama Sekolah','sekolah'],['npsn','NPSN'],['tgl','Tanggal Pengerjaan','dt'],['id_transaksi','ID Transaksi'],['lokasi','Lokasi'],['kab','Kab'],['teknisi','Teknisi','tek'],['provinsi','Provinsi','prov'],['status','Status',ST],['dibayar','Dibayar',['Belum','Sudah']]]},
+Sekolah:{t:'Database Sekolah',d:'Master seluruh titik sekolah dalam proyek (terisi otomatis dari WO)',f:[['nama','Nama Sekolah'],['npsn','NPSN'],['provinsi','Provinsi','prov'],['kabupaten','Kabupaten/Kota'],['lokasi','Lokasi (Kecamatan)'],['jenjang','Jenjang',['KB','TK','SD','SMP','SMA','SMK']],['lat','Latitude','number'],['lng','Longitude','number']]},
+Teknisi:{t:'Database Teknisi',d:'Data teknisi dan penugasan',f:[['nama','Nama'],['hp','No. HP'],['provinsi','Provinsi','prov'],['status','Status',['Aktif','Nonaktif']]]},
+Korwil:{t:'Koordinator Wilayah',d:'Data koordinator wilayah',f:[['nama','Nama'],['hp','No. HP'],['provinsi','Provinsi','prov'],['kabupaten','Kabupaten/Kota'],['status','Status',['Aktif','Nonaktif']]]},
+Provinsi:{t:'Regional Management',d:'Wilayah, SLA, dan tarif komisi per unit',f:[['nama','Provinsi'],['sla_jam','SLA (jam)','number'],['tarif_teknisi','Tarif Teknisi / unit','number'],['tarif_korwil','Tarif Korwil / unit','number']]}
+};
+const NAV=[['dashboard','Dashboard'],['WO','Work Order'],['Sekolah','Database Sekolah'],['Teknisi','Database Teknisi'],['Korwil','Koordinator Wilayah'],['Provinsi','Regional Management'],['sla','SLA Monitoring'],['komisi','Commission & Payment'],['jarak','Distance & Routing'],['laporan','Reports'],['pengaturan','Settings']];
+const IC={wo:'M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z',ok:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',tm:'M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z',wr:'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'};
+let DB={WO:[],Sekolah:[],Teknisi:[],Korwil:[],Provinsi:[]},cur='dashboard',Q={},C=0,JA=0,JB=1;
+const chip=s=>s?`<span class="chip ${esc(s)}">${esc(s)}</span>`:'';
+const kpi=(l,v,c='b',ic='')=>`<div class="card kpi ${c}">${ic?`<i><svg viewBox="0 0 24 24"><path d="${ic}"/></svg></i>`:''}<div><small>${l}</small><strong>${v}</strong></div></div>`;
+const head=(t,s,b='')=>`<div class="head"><div><h1>${t}</h1><p class="sub">${s}</p></div><div class="row">${b}</div></div>`;
+const tbl=(h,r)=>r.length?`<div class="tw"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">Belum ada data.</p>';
+const hb=(items,fmt=v=>v)=>{const m=Math.max(1,...items.map(i=>i[1]));return items.length?items.map(i=>`<div class="hb"><span>${esc(i[0])}</span><div><i style="width:${i[1]/m*100}%"></i></div><b>${fmt(i[1])}</b></div>`).join(''):'<p class="empty">Belum ada data.</p>'};
+const toast=m=>{const t=$('#t');t.textContent=m;t.classList.add('s');setTimeout(()=>t.classList.remove('s'),2600)};
+const group=(arr,fn)=>{const o={};arr.forEach(x=>{const k=fn(x)||'(kosong)';o[k]=(o[k]||0)+1});return Object.entries(o)};
+const uid=k=>{if(k=='WO'){const m=Math.max(0,...DB.WO.map(r=>+String(r.id).replace(/\D/g,'')||0));return 'WO-'+String(m+1+C++).padStart(3,'0')}return k[0]+Date.now().toString(36)+(C++)};
+// SLA: deadline = waktu WO turun + SLA provinsi. Warning bila 50% waktu SLA terlewati. Overdue hanya label, status WO tidak berubah.
+const slaOf=w=>{if(w.status=='Done')return 'ok';const p=DB.Provinsi.find(x=>x.nama==w.provinsi),h=+(p&&p.sla_jam)||48;if(!w.tgl)return 'far';const t0=new Date(w.tgl).getTime(),n=Date.now();return t0+h*36e5<n?'late':(n-t0)>=h*36e5*.5?'warn':'far'};
+const ovd=()=>DB.WO.filter(w=>w.status!='Done'&&slaOf(w)=='late').length;
+
+const LOGO='<div class="logo"><img src="logo.png" alt="Project Control Center"></div>';
+const FLAG=`<div class="flag"><svg viewBox="0 0 224 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C40 16 80 16 112 38S184 64 224 30" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 46C40 22 80 22 112 44S184 70 224 36V100H0Z" fill="#e11d48"/><path d="M0 66C40 44 80 44 112 64S184 90 224 58V100H0Z" fill="#fff"/></svg></div>`;
+async function load(){if(!sessionStorage.getItem('pin'))return ask();try{DB=await run('getAllData');$('#dl-t').innerHTML=DB.Teknisi.map(s=>`<option value="${esc(s.nama)}">`).join('');$('#dl-s').innerHTML=DB.Sekolah.map(s=>`<option value="${esc(s.nama)}">`).join('')}catch(e){if(/PIN/.test(e.message)){sessionStorage.removeItem('pin');return ask(esc(e.message.includes('salah')?'PIN salah, coba lagi.':e.message))}toast('Gagal memuat: '+(e.message||e))}C=0;draw()}
+function go(p){cur=p;$('#nav').classList.remove('open');draw()}
+function draw(){$('#nav').innerHTML=`${LOGO}`+NAV.map(n=>`<a class="${n[0]==cur?'on':''}" onclick="go('${n[0]}')">${n[1]}</a>`).join('')+FLAG;$('#v').innerHTML=(E[cur]?list(cur):P[cur]())}
+
+function cell(k,n,v){return n=='status'||n=='dibayar'?chip(v):n=='tgl'?esc(String(v).replace('T',' ')):esc(v)}
+function rowsHtml(k){const e=E[k],q=(Q[k]||'').toLowerCase();return (k=='WO'?[...DB.WO].sort((a,b)=>String(b.tgl).localeCompare(String(a.tgl))):DB[k]).filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)).map(r=>`<tr><td>${esc(r.id)}</td>${e.f.map(f=>`<td>${f[2]=='number'&&/tarif/.test(f[0])?rp(r[f[0]]):cell(k,f[0],r[f[0]])}</td>`).join('')}<td style="white-space:nowrap"><button class="btn s" onclick="edit('${k}','${esc(r.id)}')">Ubah</button> <button class="btn d" onclick="del('${k}','${esc(r.id)}')">Hapus</button></td></tr>`).join('')||`<tr><td colspan="${e.f.length+2}" class="empty">Belum ada data. Tambah manual atau Import Excel.</td></tr>`}
+function list(k){const e=E[k];return head(e.t,e.d,`<button class="btn o" onclick="imp('${k}')">Import Excel</button><button class="btn" onclick="edit('${k}')">+ Tambah</button>`)+`<div class="card"><input placeholder="Cari…" value="${esc(Q[k]||'')}" oninput="Q['${k}']=this.value;$('#tb').innerHTML=rowsHtml('${k}')" aria-label="Cari" style="max-width:360px;margin-bottom:10px"><div class="tw"><table><thead><tr><th>ID</th>${e.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb">${rowsHtml(k)}</tbody></table></div></div>`}
+
+function fld(n,t,v=''){if(Array.isArray(t))return `<select name="${n}"><option value=""></option>${t.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select>`;
+if(t=='prov')return `<select name="${n}"><option value=""></option>${DB.Provinsi.map(p=>`<option ${p.nama==v?'selected':''}>${esc(p.nama)}</option>`).join('')}</select>`;
+if(t=='dt'&&String(v).length==10)v+='T00:00';
+return `<input name="${n}" value="${esc(v)}" ${t=='sekolah'?'list="dl-s"':t=='tek'?'list="dl-t"':''} type="${t=='dt'?'datetime-local':t=='number'?'number':'text'}" ${t=='number'?'step="any"':''}>`}
+function edit(k,id){const e=E[k],r=DB[k].find(x=>x.id==id)||{};
+$('#fm').innerHTML=`<h3>${id?'Ubah':'Tambah'} ${e.t}</h3>`+'<div class="fg">'+e.f.map(([n,l,t])=>`<div><label>${l}</label>${fld(n,t,r[n])}</div>`).join('')+'</div>'+`<div class="row"><button class="btn o" type="button" onclick="dlg.close()">Batal</button><button class="btn">Simpan</button></div>`;
+$('#fm').onsubmit=async ev=>{ev.preventDefault();const o={id:r.id||uid(k)};e.f.forEach(([n,,t])=>{const v=ev.target.elements[n].value;o[n]=t=='number'?(v===''?'':+v):v});
+if(k=='Sekolah'&&o.npsn&&DB.Sekolah.some(x=>x.id!=o.id&&String(x.npsn)==String(o.npsn)))return toast('NPSN sudah terdaftar di sekolah lain');
+if(k=='WO'&&o.id_transaksi&&DB.WO.some(x=>x.id!=o.id&&String(x.id_transaksi)==String(o.id_transaksi)))return toast('Nomor ID Transaksi sudah ada');
+dlg.close();try{
+if(k=='WO'&&o.sekolah&&!DB.Sekolah.some(x=>(o.npsn&&String(x.npsn)==String(o.npsn))||x.nama==o.sekolah))await run('save','Sekolah',{id:uid('Sekolah'),nama:o.sekolah,npsn:o.npsn,provinsi:o.provinsi,kabupaten:o.kab,lokasi:o.lokasi,jenjang:'',lat:'',lng:''});
+await run('save',k,o);toast('Tersimpan');await load()}catch(x){toast('Gagal menyimpan: '+(x.message||x))}};
+const se=$('#fm').elements.sekolah;if(se&&k=='WO')se.addEventListener('change',()=>{const q=DB.Sekolah.find(x=>x.nama==se.value);if(!q)return;const f=$('#fm').elements,set=(n,v)=>{if(f[n]&&!f[n].value&&v)f[n].value=v};set('npsn',q.npsn);set('kab',q.kabupaten);set('lokasi',q.lokasi);set('provinsi',q.provinsi)});dlg.showModal()}
+async function del(k,id){if(!confirm('Hapus data ini?'))return;try{await run('remove',k,id);toast('Terhapus');await load()}catch(x){toast('Gagal menghapus')}}
+function imp(k){const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.onchange=async()=>{try{const wb=XLSX.read(await i.files[0].arrayBuffer(),{cellDates:true}),js=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),e=E[k],dt=d=>{const x=new Date(d.getTime()+12*36e5),p=n=>String(n).padStart(2,'0');return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate())};
+let rows=js.map(r=>{const m={};for(const c in r)m[c.trim().toLowerCase().replace(/\s+/g,' ')]=r[c]instanceof Date?dt(r[c]):r[c];const o={id:uid(k)};e.f.forEach(([n,l])=>{o[n]=m[n]??m[l.toLowerCase()]??''});return o}).filter(o=>e.f.some(([n])=>o[n]!==''));
+let sk=0,ns=0;if(k=='WO'){const ex=new Set(DB.WO.map(w=>String(w.id_transaksi))),sg=new Set(),b=rows.length;rows=rows.filter(o=>{const t=String(o.id_transaksi);if(!t)return true;if(ex.has(t)||sg.has(t))return false;sg.add(t);return true});sk=b-rows.length;rows.forEach(o=>{if(!o.provinsi){const q=DB.Sekolah.find(x=>x.nama==o.sekolah);o.provinsi=(q&&q.provinsi)||(DB.Provinsi.length==1?DB.Provinsi[0].nama:'')}if(!o.status)o.status='Open'});
+const seen=new Set(),ks=[];rows.forEach(o=>{if(!o.sekolah)return;const key=String(o.npsn||o.sekolah);if(seen.has(key)||DB.Sekolah.some(x=>(o.npsn&&String(x.npsn)==String(o.npsn))||x.nama==o.sekolah))return;seen.add(key);ks.push({id:uid('Sekolah'),nama:o.sekolah,npsn:o.npsn,provinsi:o.provinsi,kabupaten:o.kab,lokasi:o.lokasi,jenjang:'',lat:'',lng:''})});
+if(ks.length){await run('importRows','Sekolah',ks);ns=ks.length}}
+if(!rows.length)return toast(sk?sk+' baris duplikat, tidak ada yang baru.':'Tidak ada baris yang cocok. Pakai judul kolom sesuai tabel.');
+const n=await run('importRows',k,rows);toast(n+' baris diimpor'+(sk?', '+sk+' duplikat dilewati':'')+(ns?', '+ns+' sekolah baru dibuat':''));await load()}catch(x){toast('Gagal impor: '+(x.message||x))}};i.click()}
+function csv(rows,name){const h=Object.keys(rows[0]||{id:1}),t=[h.join(',')].concat(rows.map(r=>h.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()}
+
+const cnt=s=>DB.WO.filter(w=>w.status==s).length;
+const P={
+dashboard(){const n=DB.WO.length,d=cnt('Done'),pct=n?Math.round(d/n*100):0,mo=group(DB.WO.filter(w=>w.status=='Done'),w=>(w.tgl||'').slice(0,7)).sort();
+return head('Dashboard','Ringkasan proyek instalasi TV/Smartboard seluruh Indonesia')+`<div class="grid k4">${kpi('Total WO',n,'b',IC.wo)}${kpi('WO Done',d,'g',IC.ok)}${kpi('On Progress',cnt('Progress'),'a',IC.tm)}${kpi('WO Overdue',ovd(),'r',IC.wr)}</div>
+<div class="grid k4" style="margin-top:14px">${kpi('Total Sekolah',DB.Sekolah.length)}${kpi('Teknisi Aktif',DB.Teknisi.filter(t=>t.status=='Aktif').length)}${kpi('Koordinator',DB.Korwil.length)}${kpi('Unit TV Terpasang',d,'g')}</div>
+<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Sebaran WO per provinsi</h3>${hb(group(DB.WO,w=>w.provinsi).sort((a,b)=>b[1]-a[1]))}</div>
+<div class="card"><h3>Pencapaian penyelesaian</h3><div class="ring" style="background:conic-gradient(var(--green) ${pct}%,var(--line) 0)"><span>${pct}%</span></div></div>
+<div class="card"><h3>WO selesai per bulan</h3>${hb(mo.slice(-6))}</div>
+<div class="card"><h3>Rekap komisi</h3>${(()=>{const k=komisiRows();const t=k.reduce((a,r)=>a+r.tek,0),o=k.reduce((a,r)=>a+r.kor,0);return `<p>Teknisi<br><b class="big">${rp(t)}</b></p><p>Korwil<br><b class="big">${rp(o)}</b></p>`})()}</div></div>`},
+sla(){const s=DB.WO.filter(w=>w.status!='Done').map(slaOf),ok=cnt('Done'),wr=s.filter(x=>x=='warn').length,lt=s.filter(x=>x=='late').length,t=ok+wr+lt+s.filter(x=>x=='far').length||1,p=x=>Math.round(x/t*100)+'%';
+const per=DB.Provinsi.map(pv=>{const w=DB.WO.filter(x=>x.provinsi==pv.nama),o=w.filter(x=>x.status=='Done').length,l=w.filter(x=>x.status!='Done'&&slaOf(x)=='late').length;return [pv.nama,o+l?Math.round(o/(o+l)*100):0]});
+return head('SLA Monitoring','Deadline = waktu WO turun + SLA provinsi (jam). Warning saat 50% waktu SLA terlewati')+`<div class="grid k4">${kpi('Selesai',p(ok),'g',IC.ok)}${kpi('Warning',p(wr),'a',IC.tm)}${kpi('Overdue',p(lt),'r',IC.wr)}${kpi('Total unit selesai',ok)}</div><div class="card" style="margin-top:14px"><h3>Selesai vs terlambat per provinsi</h3>${hb(per,v=>v+'%')}</div><div class="card" style="margin-top:14px"><h3>Perlu tindak lanjut</h3>${tbl(['ID Transaksi','Sekolah','Provinsi','Waktu turun','SLA'],DB.WO.filter(w=>w.status!='Done'&&['warn','late'].includes(slaOf(w))).sort((a,b)=>String(a.tgl).localeCompare(String(b.tgl))).slice(0,30).map(w=>[esc(w.id_transaksi),esc(w.sekolah),esc(w.provinsi),esc(String(w.tgl).replace('T',' ')),chip(slaOf(w)=='late'?'Overdue':'Proses')]))}</div>`},
+komisi(){const k=komisiRows(),T=x=>k.reduce((a,r)=>a+r[x],0);
+return head('Commission & Payment','Komisi dihitung dari WO berstatus Done × 1 unit per nomor HI × tarif provinsi',`<button class="btn o" onclick="csv(komisiRows().map(r=>({provinsi:r.p,teknisi:r.tek,korwil:r.kor,total:r.tek+r.kor,dibayar:r.paid,sisa:r.tek+r.kor-r.paid})),'komisi.csv')">Export</button>`)+
+`<div class="grid k4">${kpi('Total Komisi',rp(T('tek')+T('kor')))}${kpi('Sudah Dibayar',rp(T('paid')),'g')}${kpi('Sisa Tagihan',rp(T('tek')+T('kor')-T('paid')),'r')}</div><div class="card" style="margin-top:14px">${tbl(['Provinsi','Teknisi','Korwil','Total Komisi','Sudah Dibayar','Status'],k.map(r=>{const t=r.tek+r.kor;return [esc(r.p),rp(r.tek),rp(r.kor),rp(t),rp(r.paid),chip(t>0&&r.paid>=t?'Lunas':'Proses')]}))}</div>`},
+jarak(){const S=DB.Sekolah.filter(s=>s.lat!==''&&s.lng!=='');if(S.length<2)return head('Distance & Routing','Hitung jarak antar sekolah')+'<div class="card empty">Isi Latitude dan Longitude minimal 2 sekolah di Database Sekolah.</div>';
+const a=S[Math.min(JA,S.length-1)],b=S[Math.min(JB,S.length-1)],r=x=>x*Math.PI/180,h=Math.sin(r(b.lat-a.lat)/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(r(b.lng-a.lng)/2)**2,km=2*6371*Math.asin(Math.sqrt(h)),road=km*1.3,opt=i=>S.map((s,j)=>`<option value="${j}" ${j==i?'selected':''}>${esc(s.nama)}</option>`).join('');
+return head('Distance & Routing','Jarak garis lurus; estimasi jalan = ×1,3 (belum memakai layanan rute)')+`<div class="grid g2"><div class="card"><h3>Sekolah asal</h3><select onchange="JA=+this.value;draw()">${opt(JA)}</select><h3 style="margin-top:14px">Sekolah tujuan</h3><select onchange="JB=+this.value;draw()">${opt(JB)}</select></div><div class="card"><p>Jarak garis lurus<br><b class="big">${km.toFixed(1)} km</b></p><p>Estimasi jalan<br><b class="big">${road.toFixed(1)} km</b></p><p style="color:var(--mut)">Waktu tempuh ± ${Math.round(road/0.5)} menit (asumsi 30 km/jam)</p></div></div>`},
+laporan(){const mo=group(DB.WO,w=>(w.tgl||'').slice(0,7)).sort(),pv=group(DB.WO,w=>w.provinsi).sort((a,b)=>b[1]-a[1]);
+return head('Reports','Laporan dan analitik proyek',`<button class="btn o" onclick="csv(DB.WO,'work-order.csv')">Export WO (CSV)</button>`)+`<div class="grid g2"><div class="card"><h3>WO turun per bulan</h3>${hb(mo)}</div><div class="card"><h3>WO per provinsi</h3>${hb(pv)}</div></div>`},
+pengaturan(){return head('Settings','Pengaturan sistem')+`<div class="grid g2"><div class="card"><h3>Tampilan</h3><label>Tema</label><select onchange="const v=this.value;v=='auto'?document.documentElement.removeAttribute('data-theme'):document.documentElement.setAttribute('data-theme',v)"><option value="auto">Terang</option><option value="dark">Gelap</option></select></div><div class="card"><h3>Data</h3><p style="color:var(--mut)">Semua data tersimpan di Google Spreadsheet yang terhubung. Ubah langsung di sheet pun boleh, lalu muat ulang.</p><button class="btn" onclick="load().then(()=>toast('Data dimuat ulang'))">Muat ulang data</button></div></div>`}
+};
+function komisiRows(){return DB.Provinsi.map(p=>{const w=DB.WO.filter(x=>x.provinsi==p.nama&&x.status=='Done');let tek=0,kor=0,paid=0;w.forEach(x=>{const u=1,a=u*(+p.tarif_teknisi||0),b=u*(+p.tarif_korwil||0);tek+=a;kor+=b;if(x.dibayar=='Sudah')paid+=a+b});return {p:p.nama,tek,kor,paid}})}
+load();
+</script>
+</body>
+</html>
