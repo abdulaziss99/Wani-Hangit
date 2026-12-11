@@ -49,7 +49,10 @@ dialog label{display:block;font-weight:600;margin:9px 0 3px;font-size:13px}
 textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 11px;width:100%}
 .card>form label,.card label{display:block;font-weight:600;font-size:13px;margin:8px 0 3px}
 dialog{max-height:92vh;overflow:auto}
+#map{height:400px;border-radius:12px;overflow:hidden;z-index:0}.leaflet-container{font:inherit}
+.dcols{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}.dc{display:grid;gap:14px;align-content:start}@media(max-width:1000px){.dcols{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 </head>
 <body>
 <aside id="nav"></aside>
@@ -57,6 +60,7 @@ dialog{max-height:92vh;overflow:auto}
 <dialog id="dlg"><form id="fm"></form></dialog>
 <datalist id="dl-s"></datalist><datalist id="dl-t"></datalist>
 <div class="toast" id="t"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rp=n=>'Rp '+(+n||0).toLocaleString('id-ID');
@@ -115,7 +119,7 @@ async function load(silent){
  if(silent&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
  draw()}
 function go(p){cur=p;$('#nav').classList.remove('open');draw()}
-function draw(){$('#nav').innerHTML=LOGO+NAV.map(n=>`<a class="${n[0]==cur?'on':''}" onclick="go('${n[0]}')">${n[1]}</a>`).join('')+FLAG;$('#v').innerHTML=PGS[cur]?page(cur):P[cur]()}
+function draw(){if(MAP){MAP.remove();MAP=null}$('#nav').innerHTML=LOGO+NAV.map(n=>`<a class="${n[0]==cur?'on':''}" onclick="go('${n[0]}')">${n[1]}</a>`).join('')+FLAG;$('#v').innerHTML=PGS[cur]?page(cur):P[cur]();if(cur=='dashboard')initMap()}
 function page(p){const g=PGS[p],k=g.tabs.includes(TB[p])?TB[p]:g.tabs[0];return head(g.t,g.d)+(g.tabs.length>1?`<div class="tabs">${g.tabs.map(t=>`<button class="${t==k?'on':''}" onclick="TB['${p}']='${t}';draw()">${E[t].t}</button>`).join('')}</div>`:'')+list(k)}
 
 /* ---------- tabel generik ---------- */
@@ -178,14 +182,26 @@ async function batal(id){const a=prompt('Alasan pembatalan pembayaran:');if(a===
 const cnt=s=>D('DATABASE_WO').filter(w=>w.status_wo==s).length;
 const todo=()=>D('DATABASE_WO').filter(w=>w.status_wo!='DONE'&&['warn','late'].includes(sla(w))).sort((a,b)=>ms(a.deadline_sla)-ms(b.deadline_sla));
 const todoRows=l=>l.map(w=>[esc(w.nomor_wo),esc(w.nama_sekolah_snapshot),esc(nm('MASTER_KABUPATEN',w.regency_id)),esc(w.deadline_sla),sla(w)=='late'?chip('OVERDUE'):'<span class="chip ca">WARNING</span>']);
+let MAP=null;
+const CEN={aceh:[4.7,96.7],'sumatera utara':[2.1,99.5],'sumatera barat':[-0.9,100.4],riau:[0.5,101.5],'kepulauan riau':[3.9,108.1],jambi:[-1.6,103.6],'sumatera selatan':[-3.3,104],'bangka belitung':[-2.7,106.4],'kepulauan bangka belitung':[-2.7,106.4],bengkulu:[-3.8,102.3],lampung:[-4.9,105.2],banten:[-6.4,106.1],'dki jakarta':[-6.2,106.8],jakarta:[-6.2,106.8],'jawa barat':[-6.9,107.6],'jawa tengah':[-7.2,110.1],'di yogyakarta':[-7.9,110.4],'daerah istimewa yogyakarta':[-7.9,110.4],yogyakarta:[-7.9,110.4],'jawa timur':[-7.9,112.5],bali:[-8.4,115.2],'nusa tenggara barat':[-8.7,117.4],ntb:[-8.7,117.4],'nusa tenggara timur':[-9.5,121],ntt:[-9.5,121],'kalimantan barat':[-0.1,111.5],'kalimantan tengah':[-1.7,113.4],'kalimantan selatan':[-3.1,115.3],'kalimantan timur':[0.5,116.4],'kalimantan utara':[3.1,116],'sulawesi utara':[1.2,124.8],gorontalo:[0.7,122.4],'sulawesi tengah':[-1.4,121.4],'sulawesi barat':[-2.5,119.4],'sulawesi selatan':[-3.7,120],'sulawesi tenggara':[-4.1,122.2],maluku:[-3.2,129.4],'maluku utara':[1.6,127.8],papua:[-4.3,138.1],'papua barat':[-1.3,133.2],'papua barat daya':[-1.1,131.3],'papua selatan':[-7,139.6],'papua tengah':[-3.9,136.2],'papua pegunungan':[-4.1,139]};
+const pkey=n=>String(n||'').toLowerCase().replace(/^(provinsi|propinsi|prov\.?)\s+/,'').replace(/\s+/g,' ').trim();
+function initMap(){const el=$('#map'),note=$('#mapnote');if(!el)return;if(!window.L){el.innerHTML='<p class="empty">Peta memerlukan koneksi internet.</p>';return}
+ MAP=L.map(el,{scrollWheelZoom:false}).setView([-2.5,118],4);
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OpenStreetMap &copy; CARTO',maxZoom:10}).addTo(MAP);
+ const W=D('DATABASE_WO'),pts=[],miss=[];
+ D('MASTER_PROVINSI').filter(p=>p.status!='NONAKTIF').forEach(p=>{const c=CEN[pkey(p.nama_provinsi)];if(!c){miss.push(p.nama_provinsi);return}
+  const wo=W.filter(w=>w.province_id==p.province_id),n=wo.length,dn=wo.filter(w=>w.status_wo=='DONE').length,sk=D('MASTER_SEKOLAH').filter(s=>s.province_id==p.province_id).length;
+  L.circleMarker(c,{radius:n?10+Math.min(20,Math.sqrt(n)*3):8,color:'#1d5cff',weight:2,fillColor:'#1d5cff',fillOpacity:n?.55:.25}).addTo(MAP).bindTooltip(`<b>${esc(p.nama_provinsi)}</b><br>WO: ${n} (selesai ${dn})<br>Sekolah: ${sk}`);pts.push(c)});
+ D('MASTER_SEKOLAH').filter(s=>s.latitude&&s.longitude&&!isNaN(+s.latitude)&&!isNaN(+s.longitude)).forEach(s=>{L.circleMarker([+s.latitude,+s.longitude],{radius:4,color:'#e11d48',weight:1,fillColor:'#e11d48',fillOpacity:.85}).addTo(MAP).bindTooltip(esc(s.nama_sekolah));pts.push([+s.latitude,+s.longitude])});
+ if(pts.length)MAP.fitBounds(pts,{padding:[40,40],maxZoom:7});
+ note.innerHTML=(pts.length?'<span style="color:#1d5cff">&#9679;</span> provinsi (ukuran = jumlah WO) &nbsp; <span style="color:#e11d48">&#9679;</span> sekolah berkoordinat':'Belum ada provinsi. Tambahkan di Regional Management.')+(miss.length?'<br>Nama provinsi belum dikenali peta: '+miss.map(esc).join(', ')+' (periksa ejaan).':'');
+ setTimeout(()=>MAP&&MAP.invalidateSize(),150)}
 const P={
 dashboard(){const W=D('DATABASE_WO'),n=W.length,dn=W.filter(w=>w.status_wo=='DONE'),pct=n?Math.round(dn.length/n*100):0,K=D('TRANSAKSI_KOMISI'),sm=p=>K.filter(k=>k.peran==p).reduce((a,k)=>a+(+k.komisi_netto||0),0),T=todo();
 return head('Dashboard','Ringkasan proyek instalasi TV/Smartboard seluruh Indonesia')+`<div class="grid k4">${kpi('Total WO',n,'b',IC.wo)}${kpi('WO Done',dn.length,'g',IC.ok)}${kpi('On Progress',cnt('ON PROGRESS'),'a',IC.tm)}${kpi('WO Overdue',W.filter(w=>w.status_wo!='DONE'&&sla(w)=='late').length,'r',IC.wr)}</div>
 <div class="grid k4" style="margin-top:14px">${kpi('Total Sekolah',D('MASTER_SEKOLAH').length)}${kpi('Teknisi Aktif',D('MASTER_TEKNISI').filter(t=>t.status=='AKTIF').length)}${kpi('Koordinator',D('MASTER_KORWIL').filter(t=>t.status=='AKTIF').length)}${kpi('Unit TV Terpasang',dn.reduce((a,w)=>a+(+w.jumlah_tv||0),0),'g')}</div>
-<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Sebaran WO per provinsi</h3>${hb(group(W,w=>nm('MASTER_PROVINSI',w.province_id)).sort((a,b)=>b[1]-a[1]))}</div>
-<div class="card"><h3>Pencapaian penyelesaian</h3><div class="ring" style="background:conic-gradient(var(--green) ${pct}%,var(--line) 0)"><span>${pct}%</span></div></div>
-<div class="card"><h3>WO selesai per bulan</h3>${hb(group(dn,w=>(w.tanggal_selesai||'').slice(0,7)).sort().slice(-6))}</div>
-<div class="card"><h3>Rekap komisi</h3><p>Teknisi<br><b class="big">${rp(sm('TEKNISI'))}</b></p><p>Korwil<br><b class="big">${rp(sm('KORWIL'))}</b></p></div></div>
+<div class="dcols"><div class="card"><h3>Sebaran wilayah proyek</h3><div id="map"></div><p class="sub" id="mapnote" style="margin:8px 0 0"></p></div><div class="dc"><div class="card"><h3>Pencapaian penyelesaian</h3><div class="ring" style="background:conic-gradient(var(--green) ${pct}%,var(--line) 0)"><span>${pct}%</span></div></div><div class="card"><h3>Rekap komisi</h3><p>Teknisi<br><b class="big">${rp(sm('TEKNISI'))}</b></p><p>Korwil<br><b class="big">${rp(sm('KORWIL'))}</b></p></div></div></div>
+<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Sebaran WO per provinsi</h3>${hb(group(W,w=>nm('MASTER_PROVINSI',w.province_id)).sort((a,b)=>b[1]-a[1]))}</div><div class="card"><h3>WO selesai per bulan</h3>${hb(group(dn,w=>(w.tanggal_selesai||'').slice(0,7)).sort().slice(-6))}</div></div>
 <div class="card" style="margin-top:14px"><h3>Perlu tindak lanjut (mendekati/lewat deadline)</h3>${tbl(['Nomor WO','Sekolah','Kab/Kota','Deadline','SLA'],todoRows(T.slice(0,8)))}</div>`},
 sla(){const W=D('DATABASE_WO'),dn=W.filter(w=>w.status_wo=='DONE'),ok=dn.filter(w=>w.status_sla_final=='ONTIME').length,T=todo(),wr=T.filter(w=>sla(w)=='warn').length,lt=T.length-wr,avg=dn.length?Math.round(dn.reduce((a,w)=>a+(ms(w.tanggal_selesai)-ms(w.waktu_wo_turun)),0)/dn.length/36e5):0,
 per=group(dn,w=>nm('MASTER_KABUPATEN',w.regency_id)).map(([k])=>[k,Math.round(dn.filter(w=>nm('MASTER_KABUPATEN',w.regency_id)==k&&w.status_sla_final=='ONTIME').length/dn.filter(w=>nm('MASTER_KABUPATEN',w.regency_id)==k).length*100)]);
