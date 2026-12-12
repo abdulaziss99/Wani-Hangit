@@ -187,7 +187,7 @@ const CEN={aceh:[4.7,96.7],'sumatera utara':[2.1,99.5],'sumatera barat':[-0.9,10
 const pkey=n=>String(n||'').toLowerCase().replace(/^(provinsi|propinsi|prov\.?)\s+/,'').replace(/\s+/g,' ').trim();
 function initMap(){const el=$('#map'),note=$('#mapnote');if(!el)return;if(!window.L){el.innerHTML='<p class="empty">Peta memerlukan koneksi internet.</p>';return}
  MAP=L.map(el,{scrollWheelZoom:false}).setView([-2.5,118],4);
- L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; OpenStreetMap &copy; CARTO',maxZoom:10}).addTo(MAP);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',maxZoom:12}).addTo(MAP);
  const W=D('DATABASE_WO'),pts=[],miss=[];
  D('MASTER_PROVINSI').filter(p=>p.status!='NONAKTIF').forEach(p=>{const c=CEN[pkey(p.nama_provinsi)];if(!c){miss.push(p.nama_provinsi);return}
   const wo=W.filter(w=>w.province_id==p.province_id),n=wo.length,dn=wo.filter(w=>w.status_wo=='DONE').length,sk=D('MASTER_SEKOLAH').filter(s=>s.province_id==p.province_id).length;
