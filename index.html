@@ -94,7 +94,7 @@ const NM={MASTER_PROVINSI:'nama_provinsi',MASTER_KABUPATEN:'nama_kabupaten',MAST
 const PGS={WO:{t:'Work Order',d:'Satu nomor HI = satu unit TV = satu WO. Sekolah dan alamat terbentuk otomatis dari WO',tabs:['DATABASE_WO']},sekolah:{t:'Database Sekolah',d:'Hanya sekolah yang dikerjakan (terbentuk otomatis dari WO), lengkap dengan riwayat pengerjaannya',tabs:['MASTER_SEKOLAH']},teknisi:{t:'Database Teknisi',d:'Data teknisi dan titik rumah',tabs:['MASTER_TEKNISI']},korwil:{t:'Koordinator Wilayah',d:'Koordinator dan kabupaten/kota tanggung jawabnya',tabs:['MASTER_KORWIL','KORWIL_WILAYAH']},regional:{t:'Regional Management',d:'Wilayah, SLA, tarif komisi, dan riwayat perubahan',tabs:['MASTER_PROVINSI','MASTER_KABUPATEN','MASTER_KECAMATAN','MASTER_SLA','MASTER_KOMISI','LOG_AKTIVITAS']},pengaturan:{t:'Settings',d:'Pengaturan aplikasi (nilai dibaca langsung oleh sistem)',tabs:['SETTINGS']}};
 const NAV=[['dashboard','Dashboard'],['WO','Work Order'],['sekolah','Database Sekolah'],['teknisi','Database Teknisi'],['korwil','Koordinator Wilayah'],['regional','Regional Management'],['sla','SLA Monitoring'],['komisi','Commission & Payment'],['jarak','Distance & Routing'],['laporan','Reports'],['pengaturan','Settings']];
 const IC={wo:'M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z',ok:'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',tm:'M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z',wr:'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'};
-let DB={},cur='dashboard',Q={},TB={},KT='orang',JA=0,JB=1,JR=20;
+let DB={},cur='dashboard',Q={},TB={},KT='orang',JA=0,JB=1,JR=20,FW='all';
 const D=s=>DB[s]||[],pk=k=>PKS[k]||'',cfg=()=>{const o={};D('SETTINGS').forEach(r=>o[r.key]=r.value);return o};
 const nm=(s,id)=>{if(id==='ALL')return 'Semua provinsi';const r=D(s).find(x=>x[pk(s)]==id);return r?r[NM[s]]:(id||'')};
 const who=(peran,id)=>nm(peran=='TEKNISI'?'MASTER_TEKNISI':'MASTER_KORWIL',id);
@@ -110,6 +110,22 @@ const ms=s=>{s=String(s||'');if(!s)return 0;if(s.length==10)s+=' 00:00';return D
 const today=()=>new Date(Date.now()+7*36e5).toISOString().slice(0,10);
 // SLA: deadline dari snapshot WO. Warning saat X% waktu SLA terlewati. Overdue hanya label.
 const sla=w=>{if(w.status_wo=='DONE')return w.status_sla_final=='OVERDUE'?'late':'ok';const t0=ms(w.waktu_wo_turun),dl=ms(w.deadline_sla),n=Date.now();if(!dl)return 'far';if(n>dl)return 'late';return (n-t0)>=(dl-t0)*((+w.warning_persen_snapshot||50)/100)?'warn':'far'};
+/* ---------- filter status & kategori follow-up Work Order ---------- */
+const CAT={
+ all:['Semua',w=>true],
+ OPEN:['Open',w=>w.status_wo=='OPEN'],
+ ASSIGNED:['Assigned',w=>w.status_wo=='ASSIGNED'],
+ PROG:['On Progress',w=>w.status_wo=='ON PROGRESS'],
+ HOLD:['Hold',w=>w.status_wo=='HOLD'],
+ DONE:['Done',w=>w.status_wo=='DONE'],
+ notech:['Belum ada teknisi',w=>w.status_wo!='DONE'&&!w.technician_id],
+ warn:['Warning SLA',w=>w.status_wo!='DONE'&&sla(w)=='warn'],
+ late:['Overdue (belum selesai)',w=>w.status_wo!='DONE'&&sla(w)=='late'],
+ dlate:['Done terlambat',w=>w.status_wo=='DONE'&&sla(w)=='late']
+};
+const FU=['notech','warn','late','dlate'];
+const woTabs=()=>{const W=D('DATABASE_WO'),b=id=>`<button class="${id==FW?'on':''}" onclick="FW='${id}';draw()">${CAT[id][0]} (${W.filter(CAT[id][1]).length})</button>`,ids=Object.keys(CAT);
+ return `<div class="tabs" style="margin-top:0"><span class="sub" style="align-self:center;margin:0 4px 0 0">Status:</span>${ids.filter(i=>!FU.includes(i)).map(b).join('')}</div><div class="tabs" style="margin-top:-6px"><span class="sub" style="align-self:center;margin:0 4px 0 0">Follow-up:</span>${FU.map(b).join('')}</div>`};
 const LOGO='<div class="logo"><img src="logo.png" alt="Project Control Center"></div>';
 const FLAG=`<div class="flag"><svg viewBox="0 0 224 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C40 16 80 16 112 38S184 64 224 30" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 46C40 22 80 22 112 44S184 70 224 36V100H0Z" fill="#e11d48"/><path d="M0 66C40 44 80 44 112 64S184 90 224 58V100H0Z" fill="#fff"/></svg></div>`;
 
@@ -133,9 +149,9 @@ function cell(k,key,r){if(key=='level')return esc(r.regency_id?'KABUPATEN':'PROV
  if(/tarif/.test(key))return rp(v);if(key=='nilai_sesudah'||key=='nilai_sebelum')return `<small>${esc(String(v).slice(0,70))}</small>`;return esc(v)}
 const mapsUrl=s=>'https://www.google.com/maps/search/?api=1&query='+(s.latitude&&s.longitude?s.latitude+','+s.longitude:encodeURIComponent(s.nama_sekolah+' '+(s.alamat||'')));
 function rowsHtml(k){const e=E[k],q=(Q[k]||'').toLowerCase(),cs=COLS[k]||e.f.map(f=>f[0]);let rs=D(k).filter(r=>(Object.values(r).join(' ')+(k=='DATABASE_WO'?' '+nm('MASTER_TEKNISI',r.technician_id)+' '+akunOf(r.technician_id):'')).toLowerCase().includes(q));
- if(k=='DATABASE_WO')rs=[...rs].sort((a,b)=>String(b.waktu_wo_turun).localeCompare(String(a.waktu_wo_turun)));if(k=='LOG_AKTIVITAS')rs=[...rs].reverse();
+ if(k=='DATABASE_WO'){rs=rs.filter(CAT[FW][1]);rs=[...rs].sort(FU.includes(FW)?(a,b)=>ms(a.deadline_sla)-ms(b.deadline_sla):(a,b)=>String(b.waktu_wo_turun).localeCompare(String(a.waktu_wo_turun)))}if(k=='LOG_AKTIVITAS')rs=[...rs].reverse();
  return rs.map(r=>{const id=esc(r[pk(k)]);return `<tr>${cs.map(c=>`<td>${cell(k,c,r)}</td>`).join('')}<td style="white-space:nowrap">${e.ro?'':`<button class="btn s" onclick="edit('${k}','${id}')">Ubah</button> <button class="btn d" onclick="del('${k}','${id}')">Hapus</button>`}${k=='MASTER_SEKOLAH'?` <button class="btn s" onclick="riwayat('${id}')">Riwayat</button> <a class="btn s" href="${mapsUrl(r)}" target="_blank" rel="noopener">Peta</a> <button class="btn s" onclick="geo('${id}')">Koordinat</button>`:''}</td></tr>`}).join('')||`<tr><td colspan="${cs.length+1}" class="empty">Belum ada data.</td></tr>`}
-function list(k){const e=E[k],cs=COLS[k]||e.f.map(f=>f[0]);return `<div class="card"><div class="row" style="margin-top:0"><input placeholder="Cari…" value="${esc(Q[k]||'')}" oninput="Q['${k}']=this.value;$('#tb').innerHTML=rowsHtml('${k}')" aria-label="Cari" style="max-width:320px">${e.ro||e.noAdd?'':`<button class="btn" onclick="edit('${k}')">+ Tambah ${e.t}</button>`}${k=='DATABASE_WO'||k=='MASTER_SEKOLAH'?`<button class="btn o" onclick="csv(D('${k}').map(r=>{const o={};(COLS['${k}']).forEach(c=>o[c]=String(cell('${k}',c,r)).replace(/<[^>]+>/g,''));return o}),'${k}.csv')">Export CSV</button>`:''}</div><div class="tw"><table><thead><tr>${cs.map(c=>`<th>${fOf(k,c)[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb">${rowsHtml(k)}</tbody></table></div></div>`}
+function list(k){const e=E[k],cs=COLS[k]||e.f.map(f=>f[0]);return `<div class="card">${k=='DATABASE_WO'?woTabs():''}<div class="row" style="margin-top:0"><input placeholder="Cari…" value="${esc(Q[k]||'')}" oninput="Q['${k}']=this.value;$('#tb').innerHTML=rowsHtml('${k}')" aria-label="Cari" style="max-width:320px">${e.ro||e.noAdd?'':`<button class="btn" onclick="edit('${k}')">+ Tambah ${e.t}</button>`}${k=='DATABASE_WO'||k=='MASTER_SEKOLAH'?`<button class="btn o" onclick="csv(D('${k}').map(r=>{const o={};(COLS['${k}']).forEach(c=>o[c]=String(cell('${k}',c,r)).replace(/<[^>]+>/g,''));return o}),'${k}.csv')">Export CSV</button>`:''}</div><div class="tw"><table><thead><tr>${cs.map(c=>`<th>${fOf(k,c)[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb">${rowsHtml(k)}</tbody></table></div></div>`}
 
 /* ---------- form tambah/ubah ---------- */
 function opts(f,v,all){const s=f[2].slice(1),p=pk(s);let rs=D(s).filter(x=>x.status!='NONAKTIF'||x[p]==v);if(f[4])rs=rs.filter(x=>x[f[4]]==all[f[4]]);if(f[0]=='technician_id'&&s=='MASTER_TEKNISI')rs=rs.filter(x=>(x.peran||'TEKNISI')=='TEKNISI');return '<option value=""></option>'+(f[5]?`<option value="ALL" ${v=='ALL'?'selected':''}>${f[5]}</option>`:'')+rs.map(x=>`<option value="${esc(x[p])}" ${x[p]==v?'selected':''}>${esc(x[NM[s]])}</option>`).join('')}
