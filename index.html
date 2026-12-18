@@ -139,7 +139,7 @@ const mapsUrl=s=>'https://www.google.com/maps/search/?api=1&query='+(s.latitude&
 function rowsHtml(k){const e=E[k],q=(Q[k]||'').toLowerCase(),cs=COLS[k]||e.f.map(f=>f[0]);let rs=D(k).filter(r=>(Object.values(r).join(' ')+(k=='DATABASE_WO'?' '+nm('MASTER_TEKNISI',r.technician_id)+' '+akunOf(r.technician_id):'')).toLowerCase().includes(q));
  if(k=='DATABASE_WO')rs=[...rs].sort((a,b)=>String(b.waktu_wo_turun).localeCompare(String(a.waktu_wo_turun)));if(k=='LOG_AKTIVITAS')rs=[...rs].reverse();
  return rs.map(r=>{const id=esc(r[pk(k)]);return `<tr>${cs.map(c=>`<td>${cell(k,c,r)}</td>`).join('')}<td style="${k=='MASTER_SEKOLAH'?'min-width:170px':'white-space:nowrap'}">${e.ro?'':`<button class="btn s" onclick="edit('${k}','${id}')">Ubah</button> <button class="btn d" onclick="del('${k}','${id}')">Hapus</button>`}${k=='MASTER_SEKOLAH'?` <button class="btn s" onclick="riwayat('${id}')">Riwayat</button> <a class="btn s" href="${mapsUrl(r)}" target="_blank" rel="noopener">Peta</a> <button class="btn s" onclick="geo('${id}')">Koordinat</button>`:''}</td></tr>`}).join('')||`<tr><td colspan="${cs.length+1}" class="empty">Belum ada data.</td></tr>`}
-function list(k){const e=E[k],cs=COLS[k]||e.f.map(f=>f[0]);return `<div class="card"><div class="row" style="margin-top:0"><input placeholder="Cari…" value="${esc(Q[k]||'')}" oninput="Q['${k}']=this.value;$('#tb').innerHTML=rowsHtml('${k}')" aria-label="Cari" style="max-width:320px">${e.ro||e.noAdd?'':`<button class="btn" onclick="edit('${k}')">+ Tambah ${e.t}</button>`}${k=='DATABASE_WO'?'<button class="btn" onclick="importDlg()">Import dari screenshot</button>':''}${k=='DATABASE_WO'||k=='MASTER_SEKOLAH'?`<button class="btn o" onclick="csv(D('${k}').map(r=>{const o={};(COLS['${k}']).forEach(c=>o[c]=String(cell('${k}',c,r)).replace(/<[^>]+>/g,''));return o}),'${k}.csv')">Export CSV</button>`:''}</div><div class="tw"><table><thead><tr>${cs.map(c=>`<th>${(HL[k]||{})[c]||fOf(k,c)[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb">${rowsHtml(k)}</tbody></table></div></div>`}
+function list(k){const e=E[k],cs=COLS[k]||e.f.map(f=>f[0]);return `<div class="card"><div class="row" style="margin-top:0"><input placeholder="Cari…" value="${esc(Q[k]||'')}" oninput="Q['${k}']=this.value;$('#tb').innerHTML=rowsHtml('${k}')" aria-label="Cari" style="max-width:320px">${e.ro||e.noAdd?'':`<button class="btn" onclick="edit('${k}')">+ Tambah ${e.t}</button>`}${k=='DATABASE_WO'?'<button class="btn" onclick="importDlg()">Import dari screenshot</button>':''}${k=='MASTER_KECAMATAN'?'<button class="btn" onclick="wilDlg()">Import dari Excel</button>':''}${k=='DATABASE_WO'||k=='MASTER_SEKOLAH'?`<button class="btn o" onclick="csv(D('${k}').map(r=>{const o={};(COLS['${k}']).forEach(c=>o[c]=String(cell('${k}',c,r)).replace(/<[^>]+>/g,''));return o}),'${k}.csv')">Export CSV</button>`:''}</div><div class="tw"><table><thead><tr>${cs.map(c=>`<th>${(HL[k]||{})[c]||fOf(k,c)[1]}</th>`).join('')}<th></th></tr></thead><tbody id="tb">${rowsHtml(k)}</tbody></table></div></div>`}
 
 /* ---------- form tambah/ubah ---------- */
 function opts(f,v,all){const s=f[2].slice(1),p=pk(s);let rs=D(s).filter(x=>x.status!='NONAKTIF'||x[p]==v);if(f[4])rs=rs.filter(x=>x[f[4]]==all[f[4]]);if(f[0]=='technician_id'&&s=='MASTER_TEKNISI')rs=rs.filter(x=>(x.peran||'TEKNISI')=='TEKNISI');return '<option value=""></option>'+(f[5]?`<option value="ALL" ${v=='ALL'?'selected':''}>${f[5]}</option>`:'')+rs.map(x=>`<option value="${esc(x[p])}" ${x[p]==v?'selected':''}>${esc(x[NM[s]])}</option>`).join('')}
@@ -220,6 +220,56 @@ async function simpanImp(){const w=$('#iW').value.replace('T',' '),tk=$('#iT').v
   catch(x){gagal.push(r.nomor_wo+': '+(x.message||x));sisa.push(r)}}
  IMP=sisa;await load();$('#iSv').disabled=false;tampilImp();$('#iS').textContent=`${ok} WO tersimpan. ${gagal.length?'Gagal: '+gagal.join('; '):''}`}
 
+
+/* ---------- Import wilayah (Provinsi, Kabupaten, Kecamatan) dari Excel / CSV / tempelan ---------- */
+const nk2=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''),kunciKab=s=>nk2(s).replace(/^(kabupaten|kab|kota)/,'');
+let WI={M:[],rows:[],P:{},G:{},pm:{},km:{}};
+function csvRows(t){const L=String(t).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());if(!L.length)return[];const d=L[0].includes('\t')?'\t':(L[0].split(';').length>L[0].split(',').length?';':',');
+ return L.map(l=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch=='"'&&l[i+1]=='"'){c+='"';i++}else if(ch=='"')q=false;else c+=ch}else if(ch=='"')q=true;else if(ch==d){o.push(c);c=''}else c+=ch}o.push(c);return o})}
+function bacaMatriks(M,pisah){let ci={p:0,k:1,c:2},st=0;const h=(M[0]||[]).map(x=>String(x||'').toLowerCase());
+ if(h.some(x=>/provinsi/.test(x))&&h.some(x=>/kecamatan/.test(x))){st=1;const a=h.findIndex(x=>/provinsi/.test(x)),b=h.findIndex(x=>/kab|kota/.test(x)),c=h.findIndex(x=>/kecamatan/.test(x));if(a>=0&&b>=0&&c>=0)ci={p:a,k:b,c}}
+ const rows=[];let lp='',lk='';
+ M.slice(st).forEach(r=>{const g=i=>String(r[i]??'').replace(/\s+/g,' ').trim(),gp=g(ci.p),gk=g(ci.k);let c=g(ci.c);if(gp&&gp!==lp){lp=gp;lk=''}if(gk)lk=gk;if(pisah)c=c.replace(/([a-z])([A-Z])/g,'$1 $2');
+  if(lp&&lk&&c&&!(/^provinsi$/i.test(gp)&&/^kecamatan$/i.test(c)))rows.push({p:lp,k:lk,c})});return rows}
+function wiMatchKab(pid,nama){const K=D('MASTER_KABUPATEN').filter(x=>x.province_id==pid),ex=K.find(x=>nk2(x.nama_kabupaten)==nk2(nama));if(ex)return ex.regency_id;
+ let c=K.filter(x=>kunciKab(x.nama_kabupaten)==kunciKab(nama));
+ if(c.length>1){const kota=/^\s*kota\b/i.test(nama),kb=/^\s*(kabupaten|kab\.?)\s/i.test(nama),isK=x=>x.tipe=='KOTA'||/^kota\b/i.test(x.nama_kabupaten),n=c.filter(x=>kota?isK(x):kb?!isK(x):false);if(n.length)c=n}
+ return c.length==1?c[0].regency_id:''}
+function wiBuild(){WI.rows=bacaMatriks(WI.M,$('#wP')?.checked!==false);WI.P={};WI.G={};WI.pm={};WI.km={};
+ WI.rows.forEach(r=>{const pk=nk2(r.p),gk=pk+'|'+nk2(r.k);WI.P[pk]=WI.P[pk]||{nama:r.p};const G=WI.G[gk]=WI.G[gk]||{pk,nama:r.k,cs:new Map()};G.cs.set(nk2(r.c),r.c)});
+ Object.entries(WI.P).forEach(([pk,P])=>{WI.pm[pk]=(D('MASTER_PROVINSI').find(x=>nk2(x.nama_provinsi)==pk)||{}).province_id||''});
+ Object.entries(WI.G).forEach(([gk,g])=>{WI.km[gk]=WI.pm[g.pk]?wiMatchKab(WI.pm[g.pk],g.nama):''})}
+function wiP(pk,v){WI.pm[pk]=v;Object.entries(WI.G).forEach(([gk,g])=>{if(g.pk==pk)WI.km[gk]=v&&v!='+'?wiMatchKab(v,g.nama):''});wiRender()}
+function wiK(gk,v){WI.km[gk]=v;wiRender()}
+function wiSemua(){Object.keys(WI.pm).forEach(k=>{if(!WI.pm[k])WI.pm[k]='+'});Object.entries(WI.G).forEach(([gk,g])=>{if(WI.pm[g.pk]&&!WI.km[gk])WI.km[gk]='+'});wiRender()}
+function wiHitung(){const seen=new Set(D('MASTER_KECAMATAN').map(x=>x.regency_id+'|'+nk2(x.nama_kecamatan)));let kec=0,ada=0,kab=0,prov=0,lewat=0;
+ Object.values(WI.pm).forEach(v=>{if(v=='+')prov++});
+ Object.entries(WI.G).forEach(([gk,g])=>{const ps=WI.pm[g.pk],ks=WI.km[gk];if(!ps||(ps!='+'&&!ks)){lewat+=g.cs.size;return}if(ps=='+'||ks=='+'){kab++;kec+=g.cs.size;return}g.cs.forEach((v,k)=>seen.has(ks+'|'+k)?ada++:kec++)});
+ return{kec,ada,kab,prov,lewat}}
+function wiRender(){const PO=D('MASTER_PROVINSI').map(p=>[p.province_id,p.nama_provinsi]),opt=(L,v,lbl)=>`<option value="">Lewati</option><option value="+"${v=='+'?' selected':''}>+ Buat ${lbl} baru</option>`+L.map(x=>`<option value="${esc(x[0])}"${x[0]==v?' selected':''}>${esc(x[1])}</option>`).join('');
+ const gs=Object.entries(WI.G).sort((a,b)=>a[0].localeCompare(b[0])),h=wiHitung();
+ $('#wR').innerHTML=`<p class="sub" style="margin:8px 0"><b>${WI.rows.length}</b> baris terbaca: ${Object.keys(WI.P).length} provinsi, ${gs.length} kabupaten/kota.</p>
+ <h3 style="margin:10px 0 4px">1. Provinsi</h3><div style="max-height:200px;overflow:auto">${tbl(['Provinsi di file','Cocokkan dengan'],Object.entries(WI.P).map(([pk,P])=>[esc(P.nama),`<select onchange="wiP('${pk}',this.value)">${opt(PO,WI.pm[pk],'provinsi')}</select>`]))}</div>
+ <h3 style="margin:12px 0 4px">2. Kabupaten/Kota</h3><div style="max-height:320px;overflow:auto">${tbl(['Provinsi','Kabupaten di file','Kecamatan','Cocokkan dengan'],gs.map(([gk,g])=>{const ps=WI.pm[g.pk],ks=WI.km[gk];
+  const cell=!ps?'<span class="sub">provinsi dilewati</span>':ps=='+'?'<span class="chip cb">dibuat baru</span>':`<select onchange="wiK('${gk}',this.value)">${opt(D('MASTER_KABUPATEN').filter(x=>x.province_id==ps).map(x=>[x.regency_id,x.nama_kabupaten]),ks,'kabupaten')}</select>`;
+  return [esc(WI.P[g.pk].nama),esc(g.nama),g.cs.size,cell]}))}</div>
+ <p style="margin:10px 0"><b>${h.kec}</b> kecamatan akan ditambah${h.kab?`, ${h.kab} kabupaten/kota baru`:''}${h.prov?`, ${h.prov} provinsi baru`:''}. ${h.ada?`${h.ada} sudah ada (dilewati). `:''}${h.lewat?`<span style="color:var(--amber)">${h.lewat} kecamatan belum dicocokkan, akan dilewati.</span>`:''}</p>
+ <div class="row"><button class="btn" type="button" onclick="wiSimpan()" ${h.kec?'':'disabled'}>Simpan ${h.kec} kecamatan</button><button class="btn o" type="button" onclick="wiSemua()">Buat baru semua yang belum cocok</button></div>`}
+const loadXlsx=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Gagal memuat pembaca Excel (perlu internet). Coba simpan sebagai CSV atau tempel langsung.'));document.head.appendChild(s)});
+async function wiFile(f){$('#wS').textContent='Membaca file…';try{if(/\.(csv|txt)$/i.test(f.name))WI.M=csvRows(await f.text());else{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});WI.M=[];wb.SheetNames.forEach(n=>WI.M.push(...XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''})))}wiMulai()}catch(x){$('#wS').textContent=x.message||String(x)}}
+function wiMulai(){wiBuild();$('#wS').textContent=WI.rows.length?'':'Tidak ada baris terbaca. Pastikan kolomnya Provinsi, Kabupaten, Kecamatan.';if(WI.rows.length)wiRender();else $('#wR').innerHTML=''}
+function wilDlg(){WI={M:[],rows:[],P:{},G:{},pm:{},km:{}};dlg.style.width='min(980px,96vw)';dlg.addEventListener('close',()=>dlg.style.width='',{once:true});
+ $('#fm').innerHTML=`<h3>Import kecamatan dari Excel</h3><p class="sub" style="margin-top:-6px">Kolom: <b>Provinsi, Kabupaten, Kecamatan</b> (baris judul boleh ada). Provinsi atau kabupaten yang kosong di bawahnya dianggap sama dengan baris atas.</p>
+ <label>File Excel / CSV</label><input type="file" id="wF" accept=".xlsx,.xls,.csv,.txt"><label>atau tempel langsung dari Excel (blok 3 kolom, Ctrl+C)</label><textarea id="wT" rows="3" placeholder="Aceh&#9;Aceh Besar&#9;Baitussalam"></textarea><div class="row" style="align-items:center"><button class="btn o" type="button" id="wB">Baca tempelan</button><label style="display:flex;gap:6px;align-items:center;margin:0;font-weight:500"><input type="checkbox" id="wP" checked style="width:auto"> Pisahkan huruf kapital yang menempel (BlangBintang jadi Blang Bintang)</label></div>
+ <p class="sub" id="wS"></p><div id="wR"></div><div class="row"><button class="btn o" type="button" onclick="dlg.close()">Tutup</button></div>`;
+ const fm=$('#fm');fm.onsubmit=e=>e.preventDefault();fm.onchange=null;$('#wF').onchange=e=>e.target.files[0]&&wiFile(e.target.files[0]);$('#wB').onclick=()=>{WI.M=csvRows($('#wT').value);wiMulai()};$('#wP').onchange=()=>{if(WI.M.length)wiMulai()};dlg.showModal()}
+async function wiSimpan(){const items=[];Object.entries(WI.G).forEach(([gk,g])=>{const ps=WI.pm[g.pk],ks=WI.km[gk];if(!ps||(ps!='+'&&!ks))return;const baru=ps=='+'||ks=='+';
+  items.push({province_id:ps=='+'?'':ps,province_nama:ps=='+'?WI.P[g.pk].nama:'',regency_id:baru?'':ks,regency_nama:baru?g.nama:'',kec:[...g.cs.values()]})});
+ const chunks=[];let cur=[],n=0;items.forEach(it=>{if(cur.length&&(n+it.kec.length>800||cur.length>=60)){chunks.push(cur);cur=[];n=0}cur.push(it);n+=it.kec.length});if(cur.length)chunks.push(cur);
+ const tot={provinsiBaru:0,kabupatenBaru:0,kecamatanBaru:0,kecamatanSudahAda:0};$('#wR').querySelectorAll('button,select').forEach(b=>b.disabled=true);
+ try{for(const [i,c] of chunks.entries()){$('#wS').textContent=`Menyimpan bagian ${i+1} dari ${chunks.length}…`;const r=await run('importWilayah',c);Object.keys(tot).forEach(k=>tot[k]+=r[k]||0)}
+  dlg.close();await load();toast(`Selesai: ${tot.kecamatanBaru} kecamatan ditambah`+(tot.kabupatenBaru?`, ${tot.kabupatenBaru} kabupaten baru`:'')+(tot.provinsiBaru?`, ${tot.provinsiBaru} provinsi baru`:'')+(tot.kecamatanSudahAda?`, ${tot.kecamatanSudahAda} sudah ada`:''))}
+ catch(x){$('#wS').textContent='Gagal: '+(x.message||x)+'. Yang sudah tersimpan tidak dobel kalau diulang.';$('#wR').querySelectorAll('button,select').forEach(b=>b.disabled=false)}}
 
 /* ---------- Denda ke HO & kas korwil (dana talangan) ---------- */
 const jml=a=>a.reduce((s,x)=>s+x,0);
